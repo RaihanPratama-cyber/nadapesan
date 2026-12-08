@@ -1,0 +1,24 @@
+NadaPesan — Klasifikasi Intent Pesan Bahasa Indonesia
+
+Grup chat kampus dibanjiri pesan, dan memilahnya satu per satu melelahkan. NadaPesan
+membaca satu pesan Bahasa Indonesia dan menjawab: ini Tanya, Permintaan, Keluhan,
+Sapaan, atau Konfirmasi — lengkap dengan confidence, probabilitas tiap kelas, dan
+kata-kata yang paling mendorong prediksi itu.
+
+AI-nya: Naive Bayes multinomial + Laplace smoothing, ditulis dari nol (bukan library),
+dilatih pada 75 contoh pesan yang saya tulis tangan selama event. Tidak ada model
+berbayar, tidak ada API key, tidak ada server — seluruh klasifikasi berjalan lokal di
+browser, jadi tidak ada data yang keluar dari perangkat pengguna.
+
+Yang bisa dicoba langsung di demo:
+- Ketik pesan apa pun (atau pakai 5 contoh siap pakai) dan lihat intent + confidence-nya.
+- Lihat evaluasi hold-out yang dihitung langsung di aplikasi: akurasi 93,3% (14 dari 15
+  contoh uji), lengkap dengan precision/recall per intent.
+- Tambah contoh berlabel sendiri — model dilatih ulang seketika dan akurasi dihitung ulang.
+
+Keterbatasan yang saya uji dan cantumkan apa adanya: sarkasme ("Wah, wifi-nya cepat
+sekali" terbaca sebagai pujian), intent campuran dalam satu pesan, pesan sangat pendek
+("ok" memberi confidence rendah), dan kata/slang baru di luar dataset 75 contoh.
+
+Dibangun selama AI OpenBuild, Nov–Des 2026. Kode ditulis dengan bantuan AI coding
+assistant; model dilatih dari nol di atas dataset tulisan tangan.

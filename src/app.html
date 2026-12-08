@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NadaPesan — Klasifikasi Intent Pesan Bahasa Indonesia</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1c2733; background: #f7f9fb; line-height: 1.55; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { border-bottom: 2px solid #0e7490; padding-bottom: 14px; margin-bottom: 22px; }
+  h1 { margin: 0; font-size: 30px; color: #0e7490; }
+  .sub { margin: 6px 0 0; color: #52616d; }
+  h2 { font-size: 19px; margin: 30px 0 10px; color: #0e7490; }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  .card { background: #fff; border: 1px solid #d7dee3; border-radius: 10px; padding: 18px; margin: 12px 0; }
+  textarea, select, input[type=text] { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #c3ccd3; border-radius: 8px; background: #fff; color: inherit; }
+  textarea { min-height: 74px; resize: vertical; }
+  button { font: inherit; cursor: pointer; border: 1px solid #0e7490; background: #0e7490; color: #fff; border-radius: 8px; padding: 10px 18px; }
+  button.ghost { background: #fff; color: #0e7490; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { border: 1px solid #c3ccd3; background: #fff; color: #1c2733; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .chip:hover { border-color: #0e7490; color: #0e7490; }
+  .muted { color: #52616d; font-size: 13px; }
+  .result-label { font-size: 26px; font-weight: 700; margin: 4px 0; }
+  .bar-row { display: grid; grid-template-columns: 110px 1fr 52px; gap: 10px; align-items: center; margin: 6px 0; font-size: 14px; }
+  .bar-track { height: 12px; background: #e8edf0; border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #0e7490; border-radius: 6px; }
+  .bar-fill.dim { background: #9db4bf; }
+  .word-tag { display: inline-block; background: #e6f3f6; border: 1px solid #bcdde4; color: #0b5568; border-radius: 6px; padding: 3px 9px; margin: 3px 6px 3px 0; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #e3e8eb; }
+  th { color: #52616d; font-weight: 600; }
+  .warn { background: #fff7e6; border: 1px solid #ecd9a0; border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 10px; }
+  .ok { background: #eaf7ee; border: 1px solid #bfe3c8; border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-top: 10px; }
+  .acc-big { font-size: 34px; font-weight: 700; color: #0e7490; }
+  footer { margin-top: 34px; border-top: 1px solid #d7dee3; padding-top: 14px; font-size: 13px; color: #52616d; }
+  .fail { border-left: 3px solid #c2410c; padding: 4px 0 4px 12px; margin: 10px 0; }
+  .fail b { color: #9a3412; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NadaPesan</h1>
+    <p class="sub">Klasifikasi intent pesan Bahasa Indonesia — Naive Bayes yang dilatih dari nol dan
+    berjalan 100% di browser. Tanpa server, tanpa API key, tanpa data keluar dari perangkatmu.</p>
+  </header>
+
+  <section class="card" id="klasifikasi">
+    <h2 style="margin-top:0">1 &middot; Tulis pesan, lihat intent-nya</h2>
+    <textarea id="input" placeholder="Contoh: Apakah jadwal kuliah besok sudah keluar?"></textarea>
+    <div class="row">
+      <button id="btn-classify">Klasifikasikan</button>
+      <button class="ghost" id="btn-clear">Bersihkan</button>
+    </div>
+    <p class="muted">Coba salah satu contoh:</p>
+    <div class="row" id="examples"></div>
+    <div id="result" style="display:none">
+      <hr style="border:none;border-top:1px solid #e3e8eb;margin:16px 0">
+      <div class="muted">Intent terprediksi</div>
+      <div class="result-label" id="result-label"></div>
+      <div id="result-conf" class="muted"></div>
+      <div id="result-bars" style="margin-top:10px"></div>
+      <h3>Kata yang paling mendorong prediksi ini</h3>
+      <div id="result-words"></div>
+      <div id="result-warn"></div>
+    </div>
+  </section>
+
+  <section class="card" id="evaluasi">
+    <h2 style="margin-top:0">2 &middot; Seberapa akurat modelnya?</h2>
+    <p class="muted">Evaluasi hold-out deterministik: dari 75 contoh latih, tiap contoh ke-5 dari
+    tiap intent disisihkan sebagai data uji (15 contoh), sisanya 60 contoh dipakai melatih.
+    Angka di bawah ini dihitung langsung di browsermu setiap kali halaman dimuat.</p>
+    <div><span class="acc-big" id="acc-value">—</span> <span class="muted" id="acc-detail"></span></div>
+    <table id="acc-table">
+      <thead><tr><th>Intent</th><th>Precision</th><th>Recall</th><th>Data uji</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="row"><button class="ghost" id="btn-eval">Hitung ulang evaluasi</button></div>
+  </section>
+
+  <section class="card" id="tambah">
+    <h2 style="margin-top:0">3 &middot; Tambah contohmu sendiri — model langsung belajar ulang</h2>
+    <p class="muted">Masukkan satu pesan dan intent yang benar. Model dilatih ulang seketika
+    dan akurasi hold-out di atas dihitung ulang.</p>
+    <input type="text" id="add-text" placeholder="Tulis contoh pesan…">
+    <div class="row">
+      <select id="add-label" style="max-width:200px">
+        <option>Tanya</option><option>Permintaan</option><option>Keluhan</option>
+        <option>Sapaan</option><option>Konfirmasi</option>
+      </select>
+      <button id="btn-add">Tambah &amp; latih ulang</button>
+    </div>
+    <div id="add-msg" class="muted" style="margin-top:8px"></div>
+  </section>
+
+  <section class="card" id="keterbatasan">
+    <h2 style="margin-top:0">4 &middot; Keterbatasan — diuji, bukan disembunyikan</h2>
+    <div class="fail"><b>Sarkasme.</b> “Wah, wifi-nya cepat sekali” — model membaca “cepat” sebagai pujian,
+      padahal maksudnya keluhan. Naive Bayes tidak memahami ironi.</div>
+    <div class="fail"><b>Intent campuran.</b> “Selamat pagi, tolong kirimkan jadwal ujian hari ini” —
+      sapaan + permintaan dalam satu pesan. Model hanya memilih satu intent (yang paling dominan).</div>
+    <div class="fail"><b>Pesan sangat pendek.</b> “ok” atau “baik” saja memberi confidence rendah
+      (&lt; 60%) karena hampir tidak ada kata pembeda. Aplikasi menampilkan peringatan bila confidence rendah.</div>
+    <div class="fail"><b>Kata baru.</b> Slang atau istilah yang belum pernah muncul di data latih
+      tidak punya bobot — model mengandalkan kata lain dalam kalimat. Dataset hanya 75 contoh.</div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin-top:0">Cara kerja modelnya</h2>
+    <p>Naive Bayes multinomial dengan Laplace smoothing (&alpha; = 1), ditulis dari nol
+    (bukan library). Tokenizer: huruf kecil, buang tanda baca, buang kata fungsi Bahasa Indonesia
+    (yang, dan, di, ke, dari, …). Setiap intent punya distribusi kata sendiri; prediksi adalah
+    intent dengan posterior tertinggi. Confidence = softmax atas log-posterior. Kata pendorong =
+    selisih log-likelihood kata itu antara kelas pemenang dan runner-up.</p>
+    <p class="muted">Dibangun selama AI OpenBuild (Nov–Des 2026). Dataset 75 contoh ditulis tangan.
+    Kode ditulis dengan bantuan AI coding assistant; model dilatih dari nol di atas dataset tersebut;
+    tidak ada model/API berbayar yang dipakai.</p>
+  </section>
+
+  <footer>
+    NadaPesan &middot; Raihan Pratama &middot; Politeknik Caltex Riau &middot;
+    AI OpenBuild 2026 &middot; Semua proses berjalan lokal di browser — tidak ada data yang dikirim ke server.
+  </footer>
+</div>
+
+<script>
+//<!--INLINE_JS-->
+</script>
+<script>
+var TRAINING_DATA = //<!--INLINE_DATA-->;
+</script>
+<script>
+(function () {
+  var data = TRAINING_DATA.examples.slice();
+  var model = NadaPesan.train(data);
+  var input = document.getElementById('input');
+  var resultBox = document.getElementById('result');
+
+  var PRESETS = [
+    { label: 'Tanya', text: 'Apakah ada dispensasi untuk mahasiswa yang sakit saat ujian?' },
+    { label: 'Permintaan', text: 'Tolong kirimkan daftar hadir pertemuan minggu lalu' },
+    { label: 'Keluhan', text: 'Aplikasi kampus error lagi, tidak bisa login' },
+    { label: 'Sapaan', text: 'Selamat pagi, salam kenal semuanya' },
+    { label: 'Konfirmasi', text: 'Baik, saya sudah mengisi formulirnya' }
+  ];
+
+  function fmtPct(x) { return (x * 100).toFixed(1) + '%'; }
+
+  function classify() {
+    var text = input.value.trim();
+    if (!text) { resultBox.style.display = 'none'; return; }
+    var p = NadaPesan.predict(model, text);
+    if (!p) { resultBox.style.display = 'none'; return; }
+    resultBox.style.display = 'block';
+    document.getElementById('result-label').textContent = p.label;
+    document.getElementById('result-conf').textContent =
+      'Confidence ' + fmtPct(p.confidence) + ' — dari ' + p.tokens.length + ' kata bermakna: ' + p.tokens.join(', ');
+    var bars = '';
+    model.labels.forEach(function (lab) {
+      var pct = p.probs[lab] * 100;
+      bars += '<div class="bar-row"><span>' + lab + '</span>' +
+        '<div class="bar-track"><div class="bar-fill' + (lab === p.label ? '' : ' dim') +
+        '" style="width:' + pct.toFixed(1) + '%"></div></div>' +
+        '<span>' + fmtPct(p.probs[lab]) + '</span></div>';
+    });
+    document.getElementById('result-bars').innerHTML = bars;
+    document.getElementById('result-words').innerHTML = p.topWords.length
+      ? p.topWords.map(function (w) {
+          return '<span class="word-tag">' + w.word + ' (+' + w.weight.toFixed(2) + ')</span>';
+        }).join('')
+      : '<span class="muted">Tidak ada kata pembeda yang kuat.</span>';
+    document.getElementById('result-warn').innerHTML = p.confidence < 0.6
+      ? '<div class="warn"><b>Confidence rendah.</b> Pesan ini ambigu atau terlalu pendek — ' +
+        'hasilnya belum bisa diandalkan. Tambahkan contoh serupa di bagian 3 untuk memperbaikinya.</div>'
+      : '';
+  }
+
+  function renderEval() {
+    var ev = NadaPesan.evaluate(data);
+    document.getElementById('acc-value').textContent = fmtPct(ev.accuracy);
+    document.getElementById('acc-detail').textContent =
+      'akurasi hold-out (' + ev.correct + ' benar dari ' + ev.total + ' contoh uji; ' +
+      ev.trainSize + ' contoh latih)';
+    var rows = '';
+    Object.keys(ev.perClass).sort().forEach(function (lab) {
+      var pc = ev.perClass[lab];
+      rows += '<tr><td>' + lab + '</td><td>' + fmtPct(pc.precision) + '</td><td>' +
+        fmtPct(pc.recall) + '</td><td>' + pc.support + '</td></tr>';
+    });
+    document.querySelector('#acc-table tbody').innerHTML = rows;
+  }
+
+  var exBox = document.getElementById('examples');
+  PRESETS.forEach(function (pr, i) {
+    var b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = pr.label + ': “' + pr.text + '”';
+    b.onclick = function () { input.value = pr.text; classify(); };
+    exBox.appendChild(b);
+  });
+
+  document.getElementById('btn-classify').onclick = classify;
+  document.getElementById('btn-clear').onclick = function () {
+    input.value = ''; resultBox.style.display = 'none'; input.focus();
+  };
+  document.getElementById('btn-eval').onclick = renderEval;
+  document.getElementById('btn-add').onclick = function () {
+    var t = document.getElementById('add-text').value.trim();
+    var lab = document.getElementById('add-label').value;
+    var msg = document.getElementById('add-msg');
+    if (!t) { msg.textContent = 'Tulis dulu contoh pesannya.'; return; }
+    data.push({ label: lab, text: t });
+    model = NadaPesan.train(data);
+    renderEval();
+    msg.textContent = 'Ditambahkan sebagai "' + lab + '". Total contoh latih sekarang ' + data.length + '. Coba klasifikasikan pesan serupa di atas.';
+    document.getElementById('add-text').value = '';
+  };
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) classify();
+  });
+
+  renderEval();
+
+  // Demo deep-link: ?demo=1..5 menjalankan contoh preset; ?q=teks mengisi +
+  // mengklasifikasikan teks apa pun (tautan berbagi); ?view=eval|tambah menggulir.
+  var q = new URLSearchParams(location.search);
+  var d = parseInt(q.get('demo') || '0', 10);
+  if (d >= 1 && d <= PRESETS.length) {
+    input.value = PRESETS[d - 1].text;
+    classify();
+  } else if (q.get('q')) {
+    input.value = q.get('q');
+    classify();
+  }
+  var v = q.get('view');
+  if (v) {
+    var el = document.getElementById(v);
+    if (el) el.scrollIntoView();
+  }
+})();
+</script>
+</body>
+</html>
